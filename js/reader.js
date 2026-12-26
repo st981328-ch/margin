@@ -14,6 +14,58 @@ const pref = {
   set: (k, v) => localStorage.setItem(`margin_${k}`, v),
 };
 
+// Touch control for a range input: any point of the strip grabs it, and the page
+// number shows above the finger. Mouse and keyboard keep the native behaviour.
+function scrubber(slider) {
+  const tip = h('div.scrub-tip', { hidden: true });
+  const [min, max] = [+slider.min, +slider.max];
+  let grab = null;
+
+  const metrics = () => {
+    const box = slider.getBoundingClientRect();
+    const thumb = parseFloat(getComputedStyle(slider).getPropertyValue('--thumb')) || 0;
+    return { start: box.left + thumb / 2, span: box.width - thumb };
+  };
+  const thumbAt = () => {
+    const { start, span } = metrics();
+    return start + (max > min ? (slider.value - min) / (max - min) : 0) * span;
+  };
+  const follow = (cx) => {
+    const { start, span } = metrics();
+    const f = Math.min(1, Math.max(0, (cx - grab.offset - start) / span));
+    slider.value = Math.round(min + f * (max - min));
+    slider.dispatchEvent(new Event('input'));
+    tip.textContent = slider.value;
+    tip.style.left = `${thumbAt() - strip.getBoundingClientRect().left}px`;
+  };
+  const release = (commit) => {
+    if (!grab) return;
+    const { from } = grab;
+    grab = null;
+    tip.hidden = true;
+    if (!commit) {
+      slider.value = from;
+      slider.dispatchEvent(new Event('input'));
+    } else if (slider.value !== from) {
+      slider.dispatchEvent(new Event('change'));
+    }
+  };
+  const strip = h('div.scrub', {
+    onpointerdown: (e) => {
+      if (e.target === slider || grab) return;
+      const away = e.clientX - thumbAt();
+      grab = { id: e.pointerId, from: slider.value, offset: Math.abs(away) < 28 ? away : 0 };
+      strip.setPointerCapture(e.pointerId);
+      tip.hidden = false;
+      follow(e.clientX);
+    },
+    onpointermove: (e) => { if (grab?.id === e.pointerId) follow(e.clientX); },
+    onpointerup: (e) => { if (grab?.id === e.pointerId) release(true); },
+    onpointercancel: (e) => { if (grab?.id === e.pointerId) release(false); },
+  }, slider, tip);
+  return strip;
+}
+
 export async function readerScreen(root, id, startPage) {
   const book = lib.books.get(id);
   if (!book) {
@@ -72,7 +124,7 @@ export async function readerScreen(root, id, startPage) {
     iconButton('spread', '單頁或雙頁', () => { configure({ spread: !viewer.spread }); }),
     iconButton('fit', '整頁或滿寬', () => { configure({ fit: viewer.fit === 'page' ? 'width' : 'page' }); }));
   const bottom = h('footer.reader-bottom', {},
-    h('div.pager', {}, number, h('span.page-total', {}, `/ ${meta.pages}`), slider), view, tools);
+    h('div.pager', {}, number, h('span.page-total', {}, `/ ${meta.pages}`)), scrubber(slider), view, tools);
 
   const panel = h('aside.panel', { 'aria-label': '頁邊欄' });
   const shell = h('div.reader', {}, top, h('div.desk', {}, h('div.stage-wrap', {}, stage, veil, prev, next, float), panel), bottom);
