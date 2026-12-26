@@ -21,10 +21,10 @@ async function route() {
   window.scrollTo(0, 0);
 }
 
-// Reading faces load late on purpose; system fonts cover the first paint.
+// The typeface loads late on purpose; system fonts cover the first paint.
 function loadFonts() {
   document.head.append(Object.assign(document.createElement('link'), {
-    rel: 'stylesheet', crossOrigin: 'anonymous', href: 'https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;900&display=swap',
+    rel: 'stylesheet', crossOrigin: 'anonymous', href: 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&display=swap',
   }));
 }
 

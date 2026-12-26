@@ -2,7 +2,6 @@
 const SVG = 'http://www.w3.org/2000/svg';
 const ICONS = {
   back: 'M19 12H5M12 19l-7-7 7-7',
-  search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3',
   bookmark: 'M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z',
   list: 'M4 6h16M4 12h16M4 18h10',
   pen: 'M9 11l-6 6v3h9l3-3M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4',
@@ -10,12 +9,8 @@ const ICONS = {
   gear: 'M4 7h9M19 7h1M4 17h2M12 17h8M16 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM9 20a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
   plus: 'M12 5v14M5 12h14',
   close: 'M18 6 6 18M6 6l12 12',
-  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 15H6L5 6M10 11v6M14 11v6',
   more: 'M5 11v2M12 11v2M19 11v2',
-  note: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z',
-  down: 'M12 3v12M7 10l5 5 5-5M4 21h16',
-  share: 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7',
   left: 'M15 18l-6-6 6-6',
   right: 'M9 18l6-6-6-6',
   spread: 'M12 5v15M12 5C10 3.5 7 3 3 3v15c4 0 7 .5 9 2 2-1.5 5-2 9-2V3c-4 0-7 .5-9 2Z',
@@ -63,7 +58,7 @@ export function toast(text, action) {
 
 // Modal sheet: slides up on phones, centred on larger screens.
 export function sheet(title, body, { onclose } = {}) {
-  const dialog = h('dialog.sheet-dialog', { 'aria-label': title });
+  const dialog = h('dialog.sheet-dialog', { 'aria-label': title, tabIndex: -1 });
   const close = () => dialog.close();
   dialog.append(
     h('header', {}, h('h2', {}, title), iconButton('close', '關閉', close)),
@@ -73,6 +68,8 @@ export function sheet(title, body, { onclose } = {}) {
   dialog.addEventListener('close', () => { dialog.remove(); onclose?.(); });
   document.body.append(dialog);
   dialog.showModal();
+  // Otherwise the close button takes the focus and shows its ring.
+  dialog.focus();
   return { close, dialog };
 }
 

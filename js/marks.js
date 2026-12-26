@@ -1,5 +1,5 @@
 // Drawing and editing of highlights, regions and page notes.
-import { h, icon, iconButton, copyText, toast } from './ui.js';
+import { h, iconButton, copyText, toast } from './ui.js';
 import { COLORS, label } from './library.js';
 
 const place = ([x, y, w, hh]) => `left:${x / 100}%;top:${y / 100}%;width:${w / 100}%;height:${hh / 100}%`;
@@ -50,11 +50,11 @@ export const swatches = (active, onpick) => h('div.swatches', { role: 'group', '
 export function selectionBar({ text, onmark, onnote }) {
   return h('div.bar', { role: 'toolbar', 'aria-label': '選取的文字' },
     swatches(null, onmark),
-    h('button.bar-btn', { type: 'button', onclick: onnote }, icon('note'), '筆記'),
+    h('button.bar-btn', { type: 'button', onclick: onnote }, '筆記'),
     h('button.bar-btn', {
       type: 'button',
       onclick: async () => toast(await copyText(text) ? '已複製' : '瀏覽器不允許複製'),
-    }, icon('copy'), '複製'));
+    }, '複製'));
 }
 
 function grow(area) {

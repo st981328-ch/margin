@@ -8,7 +8,7 @@ function apply() {
   const choice = localStorage.getItem('margin_theme');
   const dark = choice ? choice === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#141a18' : '#dde2df');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#121212' : '#ffffff');
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', apply);
 apply();

@@ -3,7 +3,7 @@ import * as lib from './library.js';
 import { listItems } from './notesdoc.js';
 import { settingsSheet } from './settings.js';
 import { bookSheet } from './booksheet.js';
-import { h, icon, iconButton, toast, ago } from './ui.js';
+import { h, iconButton, toast } from './ui.js';
 
 let importing = '';
 
@@ -14,8 +14,8 @@ export async function shelfScreen(root) {
   const main = h('div.shelf-main');
   root.replaceChildren(h('main.shelf', {},
     h('header.shelf-top', {},
-      h('h1.wordmark', {}, h('span', {}, '頁邊')),
-      h('span.fill'), status, iconButton('gear', '設定', () => settingsSheet())),
+      h('h1.wordmark', {}, '頁邊'),
+      h('span.fill'), status, iconButton('plus', '加入 PDF', () => picker.click()), iconButton('gear', '設定', () => settingsSheet())),
     main, picker));
 
   async function add(files) {
@@ -35,9 +35,11 @@ export async function shelfScreen(root) {
   const renderImport = () => { progressLine.textContent = importing; progressLine.hidden = !importing; };
 
   function renderSync() {
-    const { on, busy, error, last, upload } = lib.sync;
+    const { on, error, upload } = lib.sync;
     const up = Object.values(upload)[0];
-    status.textContent = !on ? '尚未連接書庫' : error || (up !== undefined ? `上傳中 ${Math.round(up * 100)}%` : busy ? '同步中' : `已同步 ${ago(last)}`);
+    // Quiet while all is well; the last sync time is in the settings.
+    status.textContent = !on ? '連接書庫' : error || (up !== undefined ? `上傳中 ${Math.round(up * 100)}%` : '');
+    status.hidden = !status.textContent;
     status.classList.toggle('bad', !!error);
     status.classList.toggle('off', !on);
   }
@@ -52,27 +54,24 @@ export async function shelfScreen(root) {
     }));
     if (dead) return;
     rows.sort((a, b) => b.when - a.when);
-    const addTile = h('button.add-tile', { type: 'button', onclick: () => picker.click() }, icon('plus'), h('span', {}, '加入 PDF'));
-
     if (!rows.length) {
       main.replaceChildren(h('section.first', {},
         h('h2', {}, '把第一本書放進來'),
         h('p', {}, '選一個 PDF，或直接把檔案拖進視窗。'),
-        h('button.btn.primary', { type: 'button', onclick: () => picker.click() }, icon('plus'), '加入 PDF'),
-        !lib.sync.on && h('button.btn', { type: 'button', onclick: () => settingsSheet() }, '連接書庫'),
+        h('div.row', {},
+          h('button.btn.primary', { type: 'button', onclick: () => picker.click() }, '加入 PDF'),
+          !lib.sync.on && h('button.btn', { type: 'button', onclick: () => settingsSheet() }, '連接書庫')),
         progressLine));
       return;
     }
     const [now, ...rest] = rows;
-    const quote = [...now.marks].filter((m) => m.t && m.k === 'hl').sort((a, b) => b.a - a.a)[0];
     const hero = h('section.now', {},
       h('a.now-cover', { href: `#/read/${now.id}`, 'aria-label': `繼續讀 ${now.meta.title}` }, cover(now.meta)),
       h('div.now-text', {},
         h('h2', {}, h('a', { href: `#/read/${now.id}` }, now.meta.title)),
         now.meta.author && h('p.author', {}, now.meta.author),
-        quote && h('blockquote', {}, h(`span.stroke.c-${quote.c}`, {}, quote.t.replace(/\s*\n\s*/g, ' ').slice(0, 90)), h('cite', {}, `p. ${quote.p}`)),
         h('div.now-progress', {}, h('i', { style: `width:${now.page / now.meta.pages * 100}%` })),
-        h('p.numbers', {}, `讀到 ${now.page} / ${now.meta.pages} 頁`),
+        h('p.numbers', {}, `${now.page} / ${now.meta.pages}`),
         h('div.row', {},
           h('a.btn.primary', { href: `#/read/${now.id}` }, now.page > 1 ? '繼續讀' : '開始讀'),
           h('a.btn', { href: `#/notes/${now.id}` }, `重點 ${now.marks.length}`),
@@ -81,7 +80,7 @@ export async function shelfScreen(root) {
       h('a', { href: `#/read/${b.id}` }, cover(b.meta), h('strong', {}, b.meta.title)),
       h('p.numbers', {}, `${Math.round(b.page / b.meta.pages * 100)}%`,
         h('a', { href: `#/notes/${b.id}` }, `重點 ${b.marks.length}`),
-        iconButton('more', '這本書的設定', () => bookSheet(b.id))))), addTile);
+        iconButton('more', '這本書的設定', () => bookSheet(b.id))))));
     main.replaceChildren(hero, progressLine, grid);
   }
 

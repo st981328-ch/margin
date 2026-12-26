@@ -39,7 +39,6 @@ export async function readerScreen(root, id, startPage) {
   const top = h('header.reader-top', {},
     iconButton('back', '回書架', () => { location.hash = '#/'; }),
     title,
-    iconButton('search', '搜尋內文', () => openTab('search')),
     bmButton, panelButton);
 
   const stage = h('div.stage', { tabIndex: -1 });
@@ -78,7 +77,7 @@ export async function readerScreen(root, id, startPage) {
   const panel = h('aside.panel', { 'aria-label': '頁邊欄' });
   const shell = h('div.reader', {}, top, h('div.desk', {}, h('div.stage-wrap', {}, stage, veil, prev, next, float), panel), bottom);
   root.replaceChildren(shell);
-  if (WIDE.matches && pref.get('panel', '1') === '1') shell.classList.add('with-panel');
+  if (WIDE.matches && pref.get('panel', '0') === '1') shell.classList.add('with-panel');
 
   // --- text -----------------------------------------------------------------
   function linesOf(n) {
@@ -427,14 +426,14 @@ export async function readerScreen(root, id, startPage) {
     const tabs = [['marks', '重點'], ['bm', '書籤'], ...(meta.outline?.length ? [['toc', '目錄']] : []), ['search', '搜尋']];
     const head = h('div.tabs', { role: 'tablist' }, tabs.map(([key, name]) => h('button.tab', {
       type: 'button', role: 'tab', 'aria-selected': String(tab === key), onclick: () => { tab = key; renderPanel(); },
-    }, h('span', {}, name))), h('span.fill'), h('span.narrow-only', {}, iconButton('close', '關閉', () => togglePanel(false))));
+    }, name)), h('span.fill'), h('span.narrow-only', {}, iconButton('close', '關閉', () => togglePanel(false))));
     const body = h('div.panel-body');
     const scroll = tab === panel.dataset.tab ? panel.querySelector('.panel-body')?.scrollTop : 0;
 
     if (tab === 'marks') {
       const items = listItems(notes(), ['hl', 'box', 'memo']);
       body.append(h('div.panel-actions', {},
-        h('button.btn', { type: 'button', onclick: addMemo }, icon('note'), '寫本頁筆記'),
+        h('button.btn', { type: 'button', onclick: addMemo }, '寫本頁筆記'),
         h('a.btn', { href: `#/notes/${id}` }, '整理全部重點')));
       if (!items.length) body.append(h('p.empty', {}, emptyHint()));
       items.forEach((it) => body.append(entryRow(it, {

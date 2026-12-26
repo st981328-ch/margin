@@ -1,5 +1,6 @@
 // One collected highlight, as shown in the side panel and the notes page.
 import { h } from './ui.js';
+import { label } from './library.js';
 
 const lazy = new IntersectionObserver((seen) => {
   for (const s of seen) {
@@ -26,11 +27,15 @@ export function cropImage(doc, it) {
   return img;
 }
 
+export const dot = (c) => (c
+  ? h(`span.dot.c-${c}`, { role: 'img', 'aria-label': label(c), title: label(c) })
+  : h('span.dot.none'));
+
 export function entryRow(it, { doc, onopen, here }) {
   return h(`button.entry${here ? '.here' : ''}`, { type: 'button', onclick: onopen },
-    h('span.page-tag', {}, it.p),
+    h('span.page-tag', {}, it.p), dot(it.c),
     h('span.entry-main', {},
       it.k === 'box' && doc && cropImage(doc, it),
-      it.k === 'hl' && h('span.excerpt', {}, h(`span.stroke.c-${it.c}`, {}, it.t || '（沒有文字）')),
+      it.k === 'hl' && h('span.excerpt', {}, it.t || '（沒有文字）'),
       it.n && h('span.note', {}, it.n)));
 }

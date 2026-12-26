@@ -2,8 +2,8 @@
 import * as lib from './library.js';
 import { listItems, putItem } from './notesdoc.js';
 import { toMarkdown } from './exporter.js';
-import { cropImage } from './entries.js';
-import { h, icon, iconButton, copyText, toast, sheet } from './ui.js';
+import { cropImage, dot } from './entries.js';
+import { h, iconButton, copyText, toast, sheet } from './ui.js';
 
 export async function notesScreen(root, id) {
   const book = lib.books.get(id);
@@ -23,14 +23,14 @@ export async function notesScreen(root, id) {
   const chips = h('div.chips', { role: 'group', 'aria-label': '依分類篩選' });
   const count = h('span.digest-count');
   const search = h('input.search-input', { type: 'search', placeholder: '在重點中搜尋', 'aria-label': '在重點中搜尋', oninput: (e) => { query = e.target.value.trim().toLowerCase(); render(); } });
-  const group = h('div.segmented', { role: 'group', 'aria-label': '排列方式' }, [['page', '依頁碼'], ['color', '依分類']].map(([key, name]) =>
+  const group = h('div.choice', { role: 'group', 'aria-label': '排列方式' }, [['page', '依頁碼'], ['color', '依分類']].map(([key, name]) =>
     h('button', { type: 'button', 'data-key': key, onclick: () => { by = key; localStorage.setItem('margin_notes_by', key); render(); } }, name)));
 
   root.replaceChildren(h('main.notes-screen', {},
     h('header.notes-top', {},
       iconButton('back', '回到書中', () => { location.hash = `#/read/${id}`; }),
       h('span.fill'),
-      h('button.btn', { type: 'button', onclick: exportSheet }, icon('share'), '匯出')),
+      h('button.btn', { type: 'button', onclick: exportSheet }, '匯出')),
     h('div.notes-title', {}, h('h1', {}, meta.title), meta.author && h('p', {}, meta.author), count),
     h('div.notes-tools', {}, chips, group, search),
     list));
@@ -47,10 +47,10 @@ export async function notesScreen(root, id) {
     });
     requestAnimationFrame(() => fit(note));
     return h('article.digest-row', {},
-      h('a.margin-page', { href: `#/read/${id}/${it.p}`, title: '回到這一頁' }, it.p),
+      h('a.margin-page', { href: `#/read/${id}/${it.p}`, title: '回到這一頁' }, h('span.n', {}, it.p), by === 'page' && dot(it.c)),
       h('div.digest-main', {},
         it.k === 'box' && pdf && cropImage(pdf, it),
-        it.k === 'hl' && h('p.excerpt', {}, h(`span.stroke.c-${it.c}`, {}, it.t || '（沒有文字）')),
+        it.k === 'hl' && h('p.excerpt', {}, it.t || '（沒有文字）'),
         note));
   }
 
@@ -60,12 +60,13 @@ export async function notesScreen(root, id) {
     const items = shown();
     const total = all();
     count.textContent = `${total.length} 則`;
-    chips.replaceChildren(...lib.COLORS.map((c) => {
+    chips.replaceChildren(...lib.COLORS.flatMap((c) => {
       const n = total.filter((it) => it.c === c).length;
-      return h(`button.chip.c-${c}`, {
-        type: 'button', 'aria-pressed': String(only.has(c)), disabled: !n,
+      if (!n) return [];
+      return h('button.chip', {
+        type: 'button', 'aria-pressed': String(only.has(c)),
         onclick: () => { only.has(c) ? only.delete(c) : only.add(c); render(); },
-      }, h('i'), lib.label(c), h('b', {}, n));
+      }, dot(c), lib.label(c), h('b', {}, n));
     }));
     group.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.key === by)));
     const out = [];
@@ -74,7 +75,7 @@ export async function notesScreen(root, id) {
     } else if (by === 'color') {
       for (const c of [...lib.COLORS, undefined]) {
         const part = items.filter((it) => it.c === c);
-        if (part.length) out.push(h('h2.digest-head', {}, h(`span.stroke.c-${c ?? 'none'}`, {}, c ? lib.label(c) : '頁面筆記')), ...part.map(row));
+        if (part.length) out.push(h('h2.digest-head', {}, c && dot(c), c ? lib.label(c) : '頁面筆記'), ...part.map(row));
       }
     } else {
       out.push(...items.map(row));
@@ -92,9 +93,9 @@ export async function notesScreen(root, id) {
       h('p.hint', {}, `目前篩選出的 ${items.length} 則，Markdown 格式，可以直接貼進 Obsidian。`),
       h('pre.preview', {}, text),
       h('div.row-end', {},
-        h('button.btn', { type: 'button', onclick: async () => toast(await copyText(text) ? '已複製' : '瀏覽器不允許複製') }, icon('copy'), '複製'),
-        canShare && h('button.btn', { type: 'button', onclick: () => navigator.share({ files: [file] }).catch(() => {}) }, icon('share'), '分享'),
-        h('a.btn.primary', { href: URL.createObjectURL(file), download: name }, icon('down'), '下載 .md')),
+        h('button.btn', { type: 'button', onclick: async () => toast(await copyText(text) ? '已複製' : '瀏覽器不允許複製') }, '複製'),
+        canShare && h('button.btn', { type: 'button', onclick: () => navigator.share({ files: [file] }).catch(() => {}) }, '分享'),
+        h('a.btn.primary', { href: URL.createObjectURL(file), download: name }, '下載 .md')),
     ]);
   }
 

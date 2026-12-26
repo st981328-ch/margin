@@ -1,6 +1,6 @@
 // Settings for one book: name, direction, offline copy, removal.
 import * as lib from './library.js';
-import { h, icon, sheet, confirmSheet, toast, megabytes } from './ui.js';
+import { h, sheet, confirmSheet, toast, megabytes } from './ui.js';
 
 export function bookSheet(id) {
   const { meta } = lib.books.get(id);
@@ -15,7 +15,7 @@ export function bookSheet(id) {
     h('option', { value: 'rtl', selected: !!meta.rtl }, '由右往左（直排書、日漫）'));
 
   const status = h('p.hint');
-  const get = h('button.btn', { type: 'button' }, icon('down'), '下載整本');
+  const get = h('button.btn', { type: 'button' }, '下載整本');
   const drop = h('button.btn', { type: 'button' }, '清除下載');
   const refresh = async () => {
     const n = await lib.storedParts(id);
@@ -60,12 +60,13 @@ export function bookSheet(id) {
         toast(lib.explain(err));
       }
     },
-  }, icon('trash'), '刪除這本書');
+  }, '刪除這本書');
 
   const s = sheet('這本書', [
-    h('label.form-row', {}, h('span', {}, '書名'), title),
-    h('label.form-row', {}, h('span', {}, '作者'), author),
-    h('label.form-row', {}, h('span', {}, '翻頁方向'), direction),
+    h('div.rows', {},
+      h('label.form-row', {}, h('span', {}, '書名'), title),
+      h('label.form-row', {}, h('span', {}, '作者'), author),
+      h('label.form-row', {}, h('span', {}, '翻頁方向'), direction)),
     h('section', {}, h('h3', {}, '離線閱讀'), status, h('div.row', {}, get, drop)),
     h('section', {}, remove),
   ]);
