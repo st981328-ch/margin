@@ -1,27 +1,32 @@
-// Book shelf: continue reading, all books, adding new ones.
+// Home: books stand on a shelf by their spines, the one being read faces out.
 import * as lib from './library.js';
 import { listItems } from './notesdoc.js';
 import { settingsSheet } from './settings.js';
 import { bookSheet } from './booksheet.js';
-import { h, iconButton, toast } from './ui.js';
+import { dress } from './spine.js';
+import { h, icon, iconButton, toast } from './ui.js';
 
 let importing = '';
+let picked = null;
 
 export async function shelfScreen(root) {
   let dead = false;
   const picker = h('input', { type: 'file', accept: 'application/pdf,.pdf', multiple: true, hidden: true, onchange: (e) => { add([...e.target.files]); e.target.value = ''; } });
   const status = h('button.sync-state', { type: 'button', onclick: () => (lib.sync.on ? lib.syncNow() : settingsSheet()) });
   const main = h('div.shelf-main');
+  const count = h('sup');
   root.replaceChildren(h('main.shelf', {},
     h('header.shelf-top', {},
-      h('h1.wordmark', {}, '頁邊'),
       h('span.fill'), status, iconButton('plus', '加入 PDF', () => picker.click()), iconButton('gear', '設定', () => settingsSheet())),
+    h('h1.wordmark', { 'aria-label': '頁邊' }, 'MARGIN', count),
     main, picker));
 
   async function add(files) {
     for (const file of files) {
       try {
-        const { known } = await lib.importPdf(file, (step) => { importing = `${file.name}：${step}`; renderImport(); });
+        const { id, known } = await lib.importPdf(file, (step) => { importing = `${file.name}：${step}`; renderImport(); });
+        picked = id;
+        await render();
         toast(known ? '這本書已經在書架上' : '已加入書架');
       } catch (err) {
         toast(lib.explain(err));
@@ -44,44 +49,128 @@ export async function shelfScreen(root) {
     status.classList.toggle('off', !on);
   }
 
-  const cover = (meta) => h('span.cover', { style: `aspect-ratio:1/${meta.ratio}` }, h('img', { src: meta.cover, alt: '' }));
+  // --- the shelf ----------------------------------------------------------------
+  let rows = [];
+  let row = null;
+  let browsed = false;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const current = () => rows.find((b) => b.id === picked) ?? rows[0];
+
+  function volume(book, look) {
+    const { meta } = book;
+    const style = Object.entries({
+      thick: look.thick, tall: look.tall, ratio: meta.ratio, size: look.size, track: `${look.track}em`, lean: `${look.lean}deg`,
+      slack: Math.abs(Math.sin(look.lean * Math.PI / 180)) * look.tall, cloth: look.bg, ink: look.ink,
+    }).map(([k, v]) => `--${k}:${v}`).join(';');
+    return h(`a.vol.${look.lean > 0 ? 'right' : 'left'}`, {
+      href: `#/read/${book.id}`, style, 'data-id': book.id, draggable: false,
+      onclick: (e) => {
+        if (book.id === picked) return;
+        e.preventDefault();
+        pick(book.id);
+      },
+    },
+    h(`span.spine.${look.set}${look.loud ? '.loud' : ''}`, { 'aria-hidden': 'true' },
+      h('span', {}, look.name), look.author && h('small', {}, look.author)),
+    h('span.front', {}, h('img', { src: meta.cover, alt: '', draggable: false })));
+  }
+
+  function pick(id) {
+    browsed = false;
+    picked = id;
+    settle(true);
+  }
+
+  // Turn the picked book to face out, and match the words around it.
+  function settle(moving) {
+    const book = current();
+    picked = book.id;
+    const { meta, page, marks } = book;
+    for (const el of row.querySelectorAll('.vol[data-id]')) {
+      const open = el.dataset.id === picked;
+      el.classList.toggle('open', open);
+      const { title } = rows.find((b) => b.id === el.dataset.id).meta;
+      el.setAttribute('aria-label', open ? `翻開 ${title}` : title);
+      if (open) el.setAttribute('aria-current', 'true');
+      else el.removeAttribute('aria-current');
+    }
+    row.querySelector('.jotter')?.remove();
+    if (marks.length) {
+      row.querySelector('.open').after(h('a.jotter', { href: `#/notes/${picked}`, tabIndex: -1, 'aria-hidden': 'true' }, `重點 ${marks.length}`));
+    }
+    const words = page >= meta.pages ? ['ALREADY', 'READ'] : page > 1 ? ['NOW', 'READING'] : ['COMING', 'NEXT'];
+    banner.replaceChildren(words[0], ' ', h('br'), words[1]);
+    now.replaceChildren(h('div.now-text', {},
+      h('h2', {}, h('a', { href: `#/read/${picked}` }, meta.title)),
+      h('p.numbers', {}, [meta.author, page > 1 ? `${page} / ${meta.pages}` : `${meta.pages} 頁`].filter(Boolean).join('　')),
+      h('div.row', {},
+        h('a.btn.primary', { href: `#/read/${picked}` }, page > 1 ? '繼續讀' : '開始讀'),
+        h('a.btn', { href: `#/notes/${picked}` }, `重點 ${marks.length}`),
+        iconButton('more', '這本書的設定', () => bookSheet(picked)))));
+    centre(moving && !reduced.matches);
+  }
+
+  // Keep the open book in the middle while the row changes width.
+  function centre(moving) {
+    const step = () => {
+      const el = row.querySelector('.open');
+      if (!el || dead) return false;
+      const want = el.offsetLeft + el.offsetWidth / 2 - row.clientWidth / 2;
+      const left = 1 - Math.min(1, (performance.now() - t0) / 480);
+      row.scrollLeft = moving ? want + (from - want) * left ** 3 : want;
+      return moving && left > 0;
+    };
+    const t0 = performance.now();
+    const from = row.scrollLeft;
+    const run = () => { if (step()) requestAnimationFrame(run); };
+    run();
+  }
+
+  const banner = h('p.banner', { 'aria-hidden': 'true' });
+  const now = h('section.now');
 
   async function render() {
-    const rows = await Promise.all([...lib.books.values()].map(async (book) => {
+    const found = await Promise.all([...lib.books.values()].map(async (book) => {
       const doc = await lib.loadNotes(book.id);
       const marks = listItems(doc, ['hl', 'box', 'memo']);
       return { ...book, page: doc.progress.p, when: Math.max(doc.progress.u, book.meta.added), marks };
     }));
+    // Books keep their place in the order they arrived; the last one read faces out.
+    found.sort((a, b) => a.meta.added - b.meta.added);
+    const looks = await dress(found);
     if (dead) return;
-    rows.sort((a, b) => b.when - a.when);
+    rows = found;
+    count.textContent = rows.length || '';
+    const blank = () => h('button.vol.blank', { type: 'button', 'aria-label': '加入 PDF', onclick: () => picker.click() }, icon('plus'));
     if (!rows.length) {
-      main.replaceChildren(h('section.first', {},
+      banner.replaceChildren('EMPTY', ' ', h('br'), 'SHELF');
+      now.replaceChildren(
         h('h2', {}, '把第一本書放進來'),
-        h('p', {}, '選一個 PDF，或直接把檔案拖進視窗。'),
+        h('p.numbers', {}, '選一個 PDF，或直接把檔案拖進視窗。'),
         h('div.row', {},
           h('button.btn.primary', { type: 'button', onclick: () => picker.click() }, '加入 PDF'),
-          !lib.sync.on && h('button.btn', { type: 'button', onclick: () => settingsSheet() }, '連接書庫')),
-        progressLine));
+          !lib.sync.on && h('button.btn', { type: 'button', onclick: () => settingsSheet() }, '連接書庫')));
+      row = h('div.case', {}, blank());
+      main.replaceChildren(banner, row, progressLine, now);
       return;
     }
-    const [now, ...rest] = rows;
-    const hero = h('section.now', {},
-      h('a.now-cover', { href: `#/read/${now.id}`, 'aria-label': `繼續讀 ${now.meta.title}` }, cover(now.meta)),
-      h('div.now-text', {},
-        h('h2', {}, h('a', { href: `#/read/${now.id}` }, now.meta.title)),
-        now.meta.author && h('p.author', {}, now.meta.author),
-        h('div.now-progress', {}, h('i', { style: `width:${now.page / now.meta.pages * 100}%` })),
-        h('p.numbers', {}, `${now.page} / ${now.meta.pages}`),
-        h('div.row', {},
-          h('a.btn.primary', { href: `#/read/${now.id}` }, now.page > 1 ? '繼續讀' : '開始讀'),
-          h('a.btn', { href: `#/notes/${now.id}` }, `重點 ${now.marks.length}`),
-          iconButton('more', '這本書的設定', () => bookSheet(now.id)))));
-    const grid = h('section.grid', {}, rest.map((b) => h('div.book', {},
-      h('a', { href: `#/read/${b.id}` }, cover(b.meta), h('strong', {}, b.meta.title)),
-      h('p.numbers', {}, `${Math.round(b.page / b.meta.pages * 100)}%`,
-        h('a', { href: `#/notes/${b.id}` }, `重點 ${b.marks.length}`),
-        iconButton('more', '這本書的設定', () => bookSheet(b.id))))));
-    main.replaceChildren(hero, progressLine, grid);
+    if (!rows.some((b) => b.id === picked)) picked = rows.reduce((a, b) => (b.when > a.when ? b : a)).id;
+    const kept = row?.scrollLeft;
+    row = h('div.case', {
+      onwheel: (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { browsed = true; row.scrollLeft += e.deltaY; } },
+      ontouchmove: () => { browsed = true; },
+      onkeydown: (e) => {
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+        const next = step && rows[rows.indexOf(current()) + step];
+        if (!next) return;
+        e.preventDefault();
+        pick(next.id);
+        row.querySelector('.open').focus({ preventScroll: true });
+      },
+    }, rows.map((b, i) => volume(b, looks[i])), rows.length < 4 && blank());
+    main.replaceChildren(banner, row, progressLine, now);
+    settle(false);
+    if (browsed) row.scrollLeft = kept;
   }
 
   const drag = (e) => {
