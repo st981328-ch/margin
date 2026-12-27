@@ -17,7 +17,7 @@ export async function shelfScreen(root) {
   const count = h('sup');
   root.replaceChildren(h('main.shelf', {},
     h('header.shelf-top', {},
-      h('span.fill'), status, iconButton('plus', '加入 PDF', () => picker.click()), iconButton('gear', '設定', () => settingsSheet())),
+      h('span.logo', { 'aria-hidden': 'true' }), h('span.fill'), status, iconButton('plus', '加入 PDF', () => picker.click()), iconButton('gear', '設定', () => settingsSheet())),
     h('h1.wordmark', { 'aria-label': '頁邊' }, 'MARGIN', count),
     main, picker));
 
