@@ -87,7 +87,7 @@ export async function readerScreen(root, id, startPage) {
   // --- frame ----------------------------------------------------------------
   const title = h('button.book-title', { type: 'button', title: '這本書的設定', onclick: () => bookSheet(id) }, meta.title);
   const bmButton = iconButton('bookmark', '書籤', () => toggleBookmark());
-  const panelButton = iconButton('list', '頁邊欄', () => togglePanel());
+  const panelButton = iconButton('list', '側欄', () => togglePanel());
   const top = h('header.reader-top', {},
     iconButton('back', '回書架', () => { location.hash = '#/'; }),
     title,
@@ -126,7 +126,7 @@ export async function readerScreen(root, id, startPage) {
   const bottom = h('footer.reader-bottom', {},
     h('div.pager', {}, number, h('span.page-total', {}, `/ ${meta.pages}`)), scrubber(slider), view, tools);
 
-  const panel = h('aside.panel', { 'aria-label': '頁邊欄' });
+  const panel = h('aside.panel', { 'aria-label': '側欄' });
   const shell = h('div.reader', {}, top, h('div.desk', {}, h('div.stage-wrap', {}, stage, veil, prev, next, float), panel), bottom);
   root.replaceChildren(shell);
   if (WIDE.matches && pref.get('panel', '0') === '1') shell.classList.add('with-panel');

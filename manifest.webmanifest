@@ -1,6 +1,6 @@
 {
-  "name": "頁邊",
-  "short_name": "頁邊",
+  "name": "Margin",
+  "short_name": "Margin",
   "description": "讀 PDF、畫重點、寫筆記",
   "start_url": "./",
   "scope": "./",

@@ -18,7 +18,7 @@ export async function shelfScreen(root) {
   root.replaceChildren(h('main.shelf', {},
     h('header.shelf-top', {},
       h('span.logo', { 'aria-hidden': 'true' }), h('span.fill'), status, iconButton('plus', '加入 PDF', () => picker.click()), iconButton('gear', '設定', () => settingsSheet())),
-    h('h1.wordmark', { 'aria-label': '頁邊' }, 'MARGIN', count),
+    h('h1.wordmark', { 'aria-label': 'Margin' }, 'MARGIN', count),
     main, picker));
 
   async function add(files) {

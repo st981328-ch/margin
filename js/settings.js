@@ -4,7 +4,7 @@ import { h, sheet, toast, ago } from './ui.js';
 
 const tokenLink = () => {
   const q = new URLSearchParams({
-    name: '頁邊書庫', description: 'Margin reader', target_name: lib.repoName().split('/')[0], expires_in: '366', contents: 'write',
+    name: 'Margin', description: 'Margin reader', target_name: lib.repoName().split('/')[0], expires_in: '366', contents: 'write',
   });
   return `https://github.com/settings/personal-access-tokens/new?${q}`;
 };
