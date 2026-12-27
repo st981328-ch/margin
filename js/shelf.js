@@ -1,6 +1,6 @@
 // Home: books stand on a shelf by their spines, the one being read faces out.
 import * as lib from './library.js';
-import { listItems } from './notesdoc.js';
+import { dayOf, daysText, listItems } from './notesdoc.js';
 import { settingsSheet } from './settings.js';
 import { bookSheet } from './booksheet.js';
 import { dress } from './spine.js';
@@ -59,9 +59,15 @@ export async function shelfScreen(root) {
   function volume(book, look) {
     const { meta } = book;
     const style = Object.entries({
-      thick: look.thick, tall: look.tall, ratio: meta.ratio, size: look.size, track: `${look.track}em`, lean: `${look.lean}deg`,
-      slack: Math.abs(Math.sin(look.lean * Math.PI / 180)) * look.tall, cloth: look.bg, ink: look.ink,
+      thick: look.thick, tall: look.tall, ratio: meta.ratio, lean: `${look.lean}deg`,
+      slack: Math.abs(Math.sin(look.lean * Math.PI / 180)) * look.tall,
+      ...(look.photo ? {} : { size: look.size, cloth: look.cloth, ink: look.ink, art: look.art }),
     }).map(([k, v]) => `--${k}:${v}`).join(';');
+    const spine = look.photo
+      ? h('span.spine.photo', {}, h('img', { src: look.photo, alt: '', draggable: false }))
+      : h('span.spine', { 'aria-hidden': 'true' },
+        h('span.lettering', {}, h('span', {}, look.name), look.author && h('small', {}, look.author)),
+        look.art > 0 && h('span.art', {}, h('img', { src: meta.cover, alt: '', draggable: false })));
     return h(`a.vol.${look.lean > 0 ? 'right' : 'left'}`, {
       href: `#/read/${book.id}`, style, 'data-id': book.id, draggable: false,
       onclick: (e) => {
@@ -70,8 +76,7 @@ export async function shelfScreen(root) {
         pick(book.id);
       },
     },
-    h(`span.spine.${look.set}${look.loud ? '.loud' : ''}`, { 'aria-hidden': 'true' },
-      h('span', {}, look.name), look.author && h('small', {}, look.author)),
+    spine,
     h('span.front', {}, h('img', { src: meta.cover, alt: '', draggable: false })));
   }
 
@@ -85,7 +90,7 @@ export async function shelfScreen(root) {
   function settle(moving) {
     const book = current();
     picked = book.id;
-    const { meta, page, marks } = book;
+    const { meta, page, marks, days, finished } = book;
     for (const el of row.querySelectorAll('.vol[data-id]')) {
       const open = el.dataset.id === picked;
       el.classList.toggle('open', open);
@@ -98,11 +103,12 @@ export async function shelfScreen(root) {
     if (marks.length) {
       row.querySelector('.open').after(h('a.jotter', { href: `#/notes/${picked}`, tabIndex: -1, 'aria-hidden': 'true' }, `重點 ${marks.length}`));
     }
-    const words = page >= meta.pages ? ['ALREADY', 'READ'] : page > 1 ? ['NOW', 'READING'] : ['COMING', 'NEXT'];
+    const words = finished ? ['ALREADY', 'READ'] : page > 1 ? ['NOW', 'READING'] : ['COMING', 'NEXT'];
     banner.replaceChildren(words[0], ' ', h('br'), words[1]);
     now.replaceChildren(h('div.now-text', {},
       h('h2', {}, h('a', { href: `#/read/${picked}` }, meta.title)),
       h('p.numbers', {}, [meta.author, page > 1 ? `${page} / ${meta.pages}` : `${meta.pages} 頁`].filter(Boolean).join('　')),
+      days && h('p.numbers', {}, days),
       h('div.row', {},
         h('a.btn.primary', { href: `#/read/${picked}` }, page > 1 ? '繼續讀' : '開始讀'),
         h('a.btn', { href: `#/notes/${picked}` }, `重點 ${marks.length}`),
@@ -133,7 +139,7 @@ export async function shelfScreen(root) {
     const found = await Promise.all([...lib.books.values()].map(async (book) => {
       const doc = await lib.loadNotes(book.id);
       const marks = listItems(doc, ['hl', 'box', 'memo']);
-      return { ...book, page: doc.progress.p, when: Math.max(doc.progress.u, book.meta.added), marks };
+      return { ...book, days: daysText(doc), finished: !!dayOf(doc, 'finished'), page: doc.progress.p, when: Math.max(doc.progress.u, book.meta.added), marks };
     }));
     // Books keep their place in the order they arrived; the last one read faces out.
     found.sort((a, b) => a.meta.added - b.meta.added);

@@ -1,5 +1,7 @@
 // Settings for one book: name, direction, offline copy, removal.
 import * as lib from './library.js';
+import { dayOf, setDay } from './notesdoc.js';
+import { spineSheet } from './spinephoto.js';
 import { h, sheet, confirmSheet, toast, megabytes } from './ui.js';
 
 export function bookSheet(id) {
@@ -13,6 +15,16 @@ export function bookSheet(id) {
   const direction = h('select.field', { onchange: (e) => lib.editBook(id, { rtl: e.target.value === 'rtl' }) },
     h('option', { value: 'ltr', selected: !meta.rtl }, '由左往右（橫排書）'),
     h('option', { value: 'rtl', selected: !!meta.rtl }, '由右往左（直排書、日漫）'));
+
+  const day = (key) => h('input.field', {
+    type: 'date', disabled: true, onchange: (e) => lib.editNotes(id, (d) => setDay(d, key, e.target.value)),
+  });
+  const [started, finished] = [day('started'), day('finished')];
+  lib.loadNotes(id).then((doc) => {
+    started.value = dayOf(doc, 'started');
+    finished.value = dayOf(doc, 'finished');
+    started.disabled = finished.disabled = false;
+  });
 
   const status = h('p.hint');
   const get = h('button.btn', { type: 'button' }, '下載整本');
@@ -62,11 +74,26 @@ export function bookSheet(id) {
     },
   }, '刪除這本書');
 
+  const photo = h('input', {
+    type: 'file', accept: 'image/*', hidden: true,
+    onchange: (e) => {
+      const [file] = e.target.files;
+      if (!file) return;
+      s.close();
+      spineSheet(id, file);
+    },
+  });
+  const plain = h('button.btn', { type: 'button', hidden: !meta.spine, onclick: () => { lib.editBook(id, { spine: null }); plain.hidden = true; } }, '改回預設');
+
   const s = sheet('這本書', [
     h('div.rows', {},
       h('label.form-row', {}, h('span', {}, '書名'), title),
       h('label.form-row', {}, h('span', {}, '作者'), author),
+      h('label.form-row', {}, h('span', {}, '開始閱讀'), started),
+      h('label.form-row', {}, h('span', {}, '讀完'), finished),
       h('label.form-row', {}, h('span', {}, '翻頁方向'), direction)),
+    h('section', {}, h('h3', {}, '書背'), h('p.hint', {}, '用書背的照片或網路上的書封圖，書架上就會是真的書背。'),
+      h('div.row', {}, h('button.btn', { type: 'button', onclick: () => photo.click() }, meta.spine ? '換一張照片' : '用照片換書背'), plain, photo)),
     h('section', {}, h('h3', {}, '離線閱讀'), status, h('div.row', {}, get, drop)),
     h('section', {}, remove),
   ]);

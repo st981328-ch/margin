@@ -1,6 +1,6 @@
 // Reading screen: wires the page stage to notes, search and navigation.
 import * as lib from './library.js';
-import { putItem, dropItem, listItems, newId } from './notesdoc.js';
+import { putItem, dropItem, listItems, newId, dayOf, setDay, today } from './notesdoc.js';
 import * as tl from './textlayout.js';
 import { Viewer } from './viewer.js';
 import { paintMarks, paintSelection, flash, selectionBar, markCard, swatches } from './marks.js';
@@ -184,6 +184,20 @@ export async function readerScreen(root, id, startPage) {
     return !!sel;
   }
 
+  // The first page turn starts the book; turning onto the last page finishes it.
+  // Jumps do not count, so a look at the back of the book records nothing.
+  let before = null;
+  function trackReading(n) {
+    const step = before === null ? 0 : n - before;
+    before = n;
+    if (!step) return;
+    if (!dayOf(notes(), 'started')) lib.editNotes(id, (d) => setDay(d, 'started', today()));
+    const ending = step > 0 && step <= 2 && viewer.pagesOf(viewer.at).includes(meta.pages);
+    if (!ending || dayOf(notes(), 'finished')) return;
+    lib.editNotes(id, (d) => setDay(d, 'finished', today()));
+    toast('讀完了，已記下今天的日期', { label: '復原', run: () => lib.editNotes(id, (d) => setDay(d, 'finished', '')) });
+  }
+
   let dragging = null;
   const hooks = {
     page(n) {
@@ -191,6 +205,8 @@ export async function readerScreen(root, id, startPage) {
       hideFloat();
       slider.value = number.value = n;
       lib.setProgress(id, n);
+      // After the progress, or the change would look like another device's page.
+      trackReading(n);
       bmButton.setAttribute('aria-pressed', String(isBookmarked()));
       history.replaceState(null, '', `#/read/${id}/${n}`);
       if (tab === 'marks') renderPanel();

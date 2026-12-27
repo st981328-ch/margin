@@ -1,6 +1,6 @@
 // The collected notes of one book: filter, regroup, edit and export.
 import * as lib from './library.js';
-import { listItems, putItem } from './notesdoc.js';
+import { daysText, listItems, putItem } from './notesdoc.js';
 import { toMarkdown } from './exporter.js';
 import { cropImage, dot } from './entries.js';
 import { h, iconButton, copyText, toast, sheet } from './ui.js';
@@ -31,7 +31,7 @@ export async function notesScreen(root, id) {
       iconButton('back', '回到書中', () => { location.hash = `#/read/${id}`; }),
       h('span.fill'),
       h('button.btn', { type: 'button', onclick: exportSheet }, '匯出')),
-    h('div.notes-title', {}, h('h1', {}, meta.title), meta.author && h('p', {}, meta.author), count),
+    h('div.notes-title', {}, h('h1', {}, meta.title), meta.author && h('p', {}, meta.author), daysText(doc) && h('p', {}, daysText(doc)), count),
     h('div.notes-tools', {}, chips, group, search),
     list));
 
@@ -85,7 +85,7 @@ export async function notesScreen(root, id) {
 
   function exportSheet() {
     const items = shown();
-    const text = toMarkdown(meta, items, { by, label: lib.label, colors: lib.COLORS });
+    const text = toMarkdown(meta, items, { by, label: lib.label, colors: lib.COLORS, days: daysText(doc) });
     const name = `${meta.title.replace(/[\\/:*?"<>|]/g, ' ')} 重點.md`;
     const file = new File([text], name, { type: 'text/markdown' });
     const canShare = navigator.canShare?.({ files: [file] });

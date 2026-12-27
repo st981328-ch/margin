@@ -1,7 +1,7 @@
 // Markdown export. Pure apart from the label lookup passed in.
 const quote = (text) => text.split('\n').map((l) => `> ${l}`).join('\n');
 
-export function toMarkdown(meta, items, { by, label, colors }) {
+export function toMarkdown(meta, items, { by, label, colors, days }) {
   const one = (it, heading) => {
     const out = [];
     if (heading) out.push(`**p. ${it.p}**`);
@@ -12,6 +12,7 @@ export function toMarkdown(meta, items, { by, label, colors }) {
   };
   const lines = [`# ${meta.title}`];
   if (meta.author) lines.push(meta.author);
+  if (days) lines.push(days);
   if (by === 'color') {
     for (const c of colors) {
       const group = items.filter((it) => it.c === c);
