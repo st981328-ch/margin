@@ -23,11 +23,17 @@ export function paintMarks(layer, items) {
   layer.replaceChildren(...nodes);
 }
 
+// Marker strokes that are not saved yet.
+export function paintDraft(layer, rects, c) {
+  layer.querySelectorAll('.draft').forEach((n) => n.remove());
+  layer.append(...rects.map((r) => h(`div.draft.c-${c}`, { style: place(inflate(r)) })));
+}
+
 export function paintSelection(layer, sel) {
   layer.querySelectorAll('.pick, .grip').forEach((n) => n.remove());
   if (!sel?.rects.length) return;
   for (const r of sel.rects) layer.append(h(`div.pick${sel.box ? '.boxed' : ''}`, { style: place(r) }));
-  if (sel.box || !sel.grips) return;
+  if (sel.box) return;
   const first = sel.rects[0];
   const last = sel.rects[sel.rects.length - 1];
   layer.append(

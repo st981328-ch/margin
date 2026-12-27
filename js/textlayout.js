@@ -134,7 +134,8 @@ export function layout(raw, ratio = 1.4) {
 }
 
 // Caret position nearest to a point, or null when no text is close enough.
-export function locate(lines, x, y, reach = 250) {
+// The caret passes a character once the point is `bias` of the way through it.
+export function locate(lines, x, y, reach = 250, bias = 0.5) {
   let best = null;
   let bestDist = Infinity;
   lines.forEach((l, i) => {
@@ -147,7 +148,7 @@ export function locate(lines, x, y, reach = 250) {
   const l = lines[best];
   const f = l.v ? (y - l.y) / l.h : (x - l.x) / l.w;
   let c = 0;
-  while (c < l.chars.length && f > (l.stops[c] + l.stops[c + 1]) / 2) c++;
+  while (c < l.chars.length && f > l.stops[c] + (l.stops[c + 1] - l.stops[c]) * bias) c++;
   return { l: best, c };
 }
 
@@ -200,6 +201,55 @@ export function select(lines, from, to) {
     parts.push({ s: l.chars.slice(c0, c1).join(''), b: l.b });
   }
   return { rects, text: join(parts), start: a, end: z };
+}
+
+// Caret range of a marker stroke between two points. Characters the stroke only
+// partly covers at either end are included.
+export function stroke(lines, p, q) {
+  const at = (s, bias) => locate(lines, s.x, s.y, Infinity, bias);
+  return before(at(p, 0.5), at(q, 0.5)) ? [at(p, 0.8), at(q, 0.2)] : [at(q, 0.8), at(p, 0.2)];
+}
+
+// The single character under a point, as a caret range.
+export function charAt(lines, x, y, reach) {
+  const pos = locate(lines, x, y, reach, 1);
+  if (!pos) return null;
+  const c = Math.min(pos.c, lines[pos.l].chars.length - 1);
+  return [{ l: pos.l, c }, { l: pos.l, c: c + 1 }];
+}
+
+// Several strokes as one selection. Strokes that touch, or have only blanks
+// between them, join up; text left out within a paragraph becomes an ellipsis.
+export function selectMany(lines, ranges) {
+  const base = [];
+  const chars = [];
+  for (const l of lines) {
+    base.push(chars.length);
+    chars.push(...l.chars);
+  }
+  const flat = (p) => base[p.l] + p.c;
+  const spans = ranges
+    .map(([a, b]) => (before(a, b) ? [a, b] : [b, a]))
+    .filter(([a, z]) => flat(a) < flat(z))
+    .sort((m, n) => flat(m[0]) - flat(n[0]));
+  const merged = [];
+  for (const [a, z] of spans) {
+    const last = merged[merged.length - 1];
+    if (last && chars.slice(flat(last[1]), flat(a)).every((ch) => /\s/.test(ch))) {
+      if (flat(z) > flat(last[1])) last[1] = z;
+    } else {
+      merged.push([a, z]);
+    }
+  }
+  let text = '';
+  const rects = [];
+  merged.forEach(([a, z], i) => {
+    const got = select(lines, a, z);
+    rects.push(...got.rects);
+    if (i) text += lines[merged[i - 1][1].l].b === lines[a.l].b ? '…' : '\n';
+    text += got.text;
+  });
+  return { rects, text };
 }
 
 export function textInside(lines, [x, y, w, h]) {

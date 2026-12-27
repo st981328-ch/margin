@@ -3,7 +3,7 @@ import * as lib from './library.js';
 import { putItem, dropItem, listItems, newId, dayOf, setDay, today } from './notesdoc.js';
 import * as tl from './textlayout.js';
 import { Viewer } from './viewer.js';
-import { paintMarks, paintSelection, flash, selectionBar, markCard, swatches } from './marks.js';
+import { paintMarks, paintDraft, paintSelection, flash, selectionBar, markCard, swatches } from './marks.js';
 import { h, icon, iconButton, toast } from './ui.js';
 import { entryRow } from './entries.js';
 import { bookSheet } from './booksheet.js';
@@ -142,7 +142,10 @@ export async function readerScreen(root, id, startPage) {
 
   async function refreshText() {
     try {
-      raw = await lib.loadText(id);
+      const text = await lib.loadText(id);
+      // Draft strokes point into the old text, so save them before it goes.
+      saveDraft();
+      raw = text;
       pages.clear();
     } catch (err) {
       toast(lib.explain(err));
@@ -152,7 +155,10 @@ export async function readerScreen(root, id, startPage) {
 
   const layerOf = (n) => viewer.current?.pages.find((p) => p.n === n)?.marks;
   const itemsOn = (n) => listItems(notes()).filter((it) => it.p === n);
-  const paint = (pv) => paintMarks(pv.marks, itemsOn(pv.n));
+  const paint = (pv) => {
+    paintMarks(pv.marks, itemsOn(pv.n));
+    paintDraft(pv.marks, draftOn(pv.n).rects, color);
+  };
 
   function repaint() {
     for (const slide of viewer?.slides.values() ?? []) slide.pages.forEach(paint);
@@ -161,9 +167,9 @@ export async function readerScreen(root, id, startPage) {
   }
 
   // --- selection --------------------------------------------------------------
-  function setRange(page, a, b, grips) {
+  function setRange(page, a, b) {
     const got = tl.select(linesOf(page), a, b);
-    sel = got.rects.length ? { page, a: got.start, b: got.end, from: a, rects: got.rects, text: got.text, grips } : null;
+    sel = got.rects.length ? { page, a: got.start, b: got.end, from: a, rects: got.rects, text: got.text } : null;
     const layer = layerOf(page);
     if (layer) paintSelection(layer, sel);
   }
@@ -174,12 +180,50 @@ export async function readerScreen(root, id, startPage) {
     hideFloat();
   }
 
-  function selectBlock(spot, grips) {
+  // --- marker draft -------------------------------------------------------------
+  // Pen strokes pile up here until they are saved together as one highlight.
+  let draft = [];
+
+  function draftOn(page) {
+    const ranges = draft.filter((s) => s.page === page).map((s) => s.range);
+    return ranges.length ? tl.selectMany(linesOf(page), ranges) : { rects: [], text: '' };
+  }
+
+  function setDraft(strokes) {
+    const touched = new Set([...draft, ...strokes].map((s) => s.page));
+    const toggled = !draft.length !== !strokes.length;
+    draft = strokes;
+    for (const n of touched) {
+      const layer = layerOf(n);
+      if (layer) paintDraft(layer, draftOn(n).rects, color);
+    }
+    if (toggled) renderPalette();
+  }
+
+  const undoStroke = () => setDraft(draft.slice(0, -1));
+
+  function dropDraft() {
+    const old = draft;
+    setDraft([]);
+    toast('已取消這次的重點', { label: '復原', run: () => { if (mode === 'pen') setDraft([...old, ...draft]); } });
+  }
+
+  // One highlight per page, since a mark belongs to a single page.
+  function saveDraft() {
+    if (!draft.length) return;
+    const marks = [...new Set(draft.map((s) => s.page))].sort((a, b) => a - b)
+      .map((p) => ({ id: newId(), k: 'hl', p, r: draftOn(p).rects, t: draftOn(p).text, c: color }))
+      .filter((m) => m.r.length);
+    setDraft([]);
+    if (marks.length) lib.editNotes(id, (d) => marks.forEach((m) => putItem(d, m)));
+  }
+
+  function selectBlock(spot) {
     const lines = linesOf(spot.page);
     const pos = tl.locate(lines, spot.x, spot.y);
     if (!pos) return false;
     clearSelection();
-    setRange(spot.page, ...tl.blockRange(lines, pos), grips);
+    setRange(spot.page, ...tl.blockRange(lines, pos));
     if (sel) sel.from = pos;
     return !!sel;
   }
@@ -223,7 +267,7 @@ export async function readerScreen(root, id, startPage) {
         return false;
       }
       hideFloat();
-      if (!selectBlock(spot, true)) return false;
+      if (!selectBlock(spot)) return false;
       dragging = { page: spot.page, from: sel.from, origin: spot };
       return true;
     },
@@ -241,10 +285,12 @@ export async function readerScreen(root, id, startPage) {
       }
       const lines = raw ? linesOf(spot.page) : [];
       const pos = tl.locate(lines, spot.x, spot.y, mode === 'pen' ? 300 : 120);
-      if (!pos) {
-        if (mode === 'pen' && !raw) toast(waitingText());
-        return mode === 'pen';
+      if (mode === 'pen') {
+        if (pos) dragging = { page: spot.page, pen: spot, kept: draft };
+        else if (!raw) toast(waitingText());
+        return true;
       }
+      if (!pos) return false;
       clearSelection();
       dragging = { page: spot.page, from: pos, live: true };
       return true;
@@ -260,12 +306,17 @@ export async function readerScreen(root, id, startPage) {
         paintSelection(layerOf(at.page), sel);
         return;
       }
+      if (dragging.pen) {
+        const range = tl.stroke(linesOf(at.page), dragging.pen, at);
+        setDraft([...dragging.kept, { page: at.page, range }]);
+        return;
+      }
       if (!dragging.live) {
         if (Math.hypot(cx - dragging.origin.cx, cy - dragging.origin.cy) < 14) return;
         dragging.live = true;
       }
       const pos = tl.locate(linesOf(at.page), at.x, at.y, Infinity);
-      if (pos) setRange(at.page, dragging.from, pos, mode === 'read');
+      if (pos) setRange(at.page, dragging.from, pos);
     },
     dragEnd() {
       dragging = null;
@@ -275,15 +326,15 @@ export async function readerScreen(root, id, startPage) {
         if (w < 150 || hh < 150) return clearSelection();
         return addMark(color);
       }
-      if (mode === 'pen') return addMark(color);
       showSelectionBar();
     },
     dragCancel() {
+      if (dragging?.pen) setDraft(dragging.kept);
       dragging = null;
       clearSelection();
     },
     pick(spot) {
-      if (spot && raw && selectBlock(spot, true)) showSelectionBar();
+      if (spot && raw && selectBlock(spot)) showSelectionBar();
     },
     tap(spot) {
       if (sel) {
@@ -294,14 +345,21 @@ export async function readerScreen(root, id, startPage) {
         hideFloat();
         return true;
       }
+      // With a draft open, a tap fills in one missed character.
+      if (draft.length) {
+        const range = spot && tl.charAt(linesOf(spot.page), spot.x, spot.y, 120);
+        if (range) setDraft([...draft, { page: spot.page, range }]);
+        return true;
+      }
       const hit = spot && markAt(spot);
       if (hit) {
         editMark(hit.id);
         return true;
       }
       if (mode === 'pen' && spot) {
-        if (!raw) toast(waitingText());
-        else if (selectBlock(spot, false)) addMark(color);
+        const pos = raw && tl.locate(linesOf(spot.page), spot.x, spot.y);
+        if (pos) setDraft([{ page: spot.page, range: tl.blockRange(linesOf(spot.page), pos) }]);
+        else if (!raw) toast(waitingText());
         return true;
       }
       return false;
@@ -436,6 +494,7 @@ export async function readerScreen(root, id, startPage) {
 
   // --- tools --------------------------------------------------------------------------
   function setMode(value) {
+    saveDraft();
     mode = value;
     viewer.mode = value;
     clearSelection();
@@ -448,11 +507,17 @@ export async function readerScreen(root, id, startPage) {
   function setColor(c) {
     color = c;
     pref.set('color', c);
+    if (draft.length) setDraft([...draft]);
     renderPalette();
   }
 
   function renderPalette() {
-    palette.replaceChildren(...(mode === 'read' ? [] : [swatches(color, setColor), h('span.palette-name', {}, lib.label(color))]));
+    const actions = draft.length
+      ? h('div.draft-actions', {},
+        h('button.bar-btn', { type: 'button', onclick: undoStroke }, '復原'),
+        h('button.btn.primary', { type: 'button', onclick: saveDraft }, '儲存'))
+      : h('span.palette-name', {}, lib.label(color));
+    palette.replaceChildren(...(mode === 'read' ? [] : [swatches(color, setColor), actions]));
   }
 
   function configure(patch) {
@@ -602,6 +667,14 @@ export async function readerScreen(root, id, startPage) {
       navigator.clipboard?.writeText(sel.text).then(() => toast('已複製'));
       return;
     }
+    if (draft.length) {
+      const undo = (e.ctrlKey || e.metaKey) && e.key === 'z';
+      const run = undo ? undoStroke : { Enter: saveDraft, Escape: dropDraft }[e.key];
+      if (run && !(e.key === 'Enter' && e.target.closest('button'))) {
+        e.preventDefault();
+        return run();
+      }
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const actions = {
       ArrowRight: () => viewer.turn(viewer.dir), ArrowLeft: () => viewer.turn(-viewer.dir),
@@ -626,6 +699,7 @@ export async function readerScreen(root, id, startPage) {
 
   const leave = () => {
     hideFloat();
+    saveDraft();
     dead = true;
     lib.bus.removeEventListener('notes', onNotes);
     lib.bus.removeEventListener('text', onText);
