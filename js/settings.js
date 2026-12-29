@@ -1,5 +1,6 @@
 // App settings: library connection, category names, appearance.
 import * as lib from './library.js';
+import { readerSection } from './readers.js';
 import { h, sheet, toast, ago } from './ui.js';
 
 const tokenLink = () => {
@@ -11,8 +12,10 @@ const tokenLink = () => {
 
 export function settingsSheet() {
   const link = h('section');
+  const who = lib.currentReader() && readerSection();
 
   function renderLink() {
+    if (who) who.hidden = !lib.sync.on;
     if (lib.sync.on) {
       link.replaceChildren(
         h('h3', {}, '書庫'),
@@ -66,6 +69,7 @@ export function settingsSheet() {
     }, name)));
 
   sheet('設定', [
+    who,
     link,
     h('section', {}, h('h3', {}, '螢光筆分類'),
       h('div.rows', {}, lib.COLORS.map((c) => h('label.form-row.color-row', {}, h(`span.dot.c-${c}`),

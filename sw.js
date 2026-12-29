@@ -1,9 +1,9 @@
 // App shell: network first so updates show at once, cache as offline fallback.
 // Vendor files and fonts never change under the same URL, so cache first.
 const CACHE = 'margin-1';
-const SHELL = ['./', 'css/app.css', 'js/theme.js', 'js/main.js', 'js/db.js', 'js/github.js', 'js/library.js', 'js/notesdoc.js',
+const SHELL = ['./', 'css/app.css', 'js/theme.js', 'js/app.js', 'js/db.js', 'js/github.js', 'js/library.js', 'js/notesdoc.js',
   'js/textlayout.js', 'js/pdfdoc.js', 'js/viewer.js', 'js/marks.js', 'js/reader.js', 'js/entries.js', 'js/booksheet.js',
-  'js/exporter.js', 'js/notesview.js', 'js/shelf.js', 'js/spine.js', 'js/spinephoto.js', 'js/settings.js', 'js/ui.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon.svg', 'icons/logo.svg',
+  'js/exporter.js', 'js/notesview.js', 'js/shelf.js', 'js/spine.js', 'js/spinephoto.js', 'js/settings.js', 'js/readers.js', 'js/ui.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon.svg', 'icons/logo.svg',
   'vendor/fonts/belleza.woff2', 'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs', 'vendor/pdfjs/wasm/openjpeg.wasm',
   'vendor/pdfjs/wasm/jbig2.wasm', 'vendor/pdfjs/wasm/qcms_bg.wasm'];
 

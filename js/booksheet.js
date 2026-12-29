@@ -63,7 +63,7 @@ export function bookSheet(id) {
     type: 'button',
     onclick: async () => {
       s.close();
-      const ok = await confirmSheet('刪除這本書', `「${meta.title}」會從書庫和所有裝置移除。重點和筆記會留在書庫，之後加入同一個檔案就會回來。`, '刪除');
+      const ok = await confirmSheet('刪除這本書', `「${meta.title}」會從書庫和所有裝置移除${lib.readers.size > 1 ? '，其他使用者也會看不到' : ''}。重點和筆記會留在書庫，之後加入同一個檔案就會回來。`, '刪除');
       if (!ok) return;
       try {
         await lib.removeBook(id);

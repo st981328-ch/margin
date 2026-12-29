@@ -8,16 +8,18 @@ import { h, icon, iconButton, toast } from './ui.js';
 
 let importing = '';
 let picked = null;
+lib.bus.addEventListener('switch', () => { picked = null; });
 
 export async function shelfScreen(root) {
   let dead = false;
   const picker = h('input', { type: 'file', accept: 'application/pdf,.pdf', multiple: true, hidden: true, onchange: (e) => { add([...e.target.files]); e.target.value = ''; } });
   const status = h('button.sync-state', { type: 'button', onclick: () => (lib.sync.on ? lib.syncNow() : settingsSheet()) });
+  const who = h('button.who-now', { type: 'button', title: '切換使用者', onclick: () => settingsSheet() });
   const main = h('div.shelf-main');
   const count = h('sup');
   root.replaceChildren(h('main.shelf', {},
     h('header.shelf-top', {},
-      h('span.logo', { 'aria-hidden': 'true' }), h('span.fill'), status, iconButton('plus', '加入 PDF', () => picker.click()), iconButton('gear', '設定', () => settingsSheet())),
+      h('span.logo', { 'aria-hidden': 'true' }), h('span.fill'), status, who, iconButton('plus', '加入 PDF', () => picker.click()), iconButton('gear', '設定', () => settingsSheet())),
     h('h1.wordmark', { 'aria-label': 'Margin' }, 'MARGIN', count),
     main, picker));
 
@@ -47,6 +49,11 @@ export async function shelfScreen(root) {
     status.hidden = !status.textContent;
     status.classList.toggle('bad', !!error);
     status.classList.toggle('off', !on);
+  }
+
+  function renderWho() {
+    who.textContent = lib.readers.get(lib.currentReader())?.name ?? '';
+    who.hidden = lib.readers.size < 2 || !who.textContent;
   }
 
   // --- the shelf ----------------------------------------------------------------
@@ -187,12 +194,14 @@ export async function shelfScreen(root) {
   };
   const events = ['dragover', 'dragleave', 'drop'];
   events.forEach((t) => addEventListener(t, drag));
-  const watch = ['books', 'notes', 'labels'];
+  const watch = ['books', 'notes', 'readers'];
   watch.forEach((t) => lib.bus.addEventListener(t, render));
   lib.bus.addEventListener('sync', renderSync);
+  lib.bus.addEventListener('readers', renderWho);
   const clock = setInterval(renderSync, 30000);
   renderImport();
   renderSync();
+  renderWho();
   await render();
   return () => {
     dead = true;
@@ -200,5 +209,6 @@ export async function shelfScreen(root) {
     events.forEach((t) => removeEventListener(t, drag));
     watch.forEach((t) => lib.bus.removeEventListener(t, render));
     lib.bus.removeEventListener('sync', renderSync);
+    lib.bus.removeEventListener('readers', renderWho);
   };
 }

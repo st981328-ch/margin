@@ -105,7 +105,7 @@ export async function notesScreen(root, id) {
     if (!dead && !list.contains(document.activeElement)) render();
   };
   lib.bus.addEventListener('notes', onNotes);
-  lib.bus.addEventListener('labels', render);
+  lib.bus.addEventListener('readers', render);
   render();
   if (all().some((it) => it.k === 'box')) {
     lib.openDoc(id).then(async (opened) => {
@@ -118,7 +118,7 @@ export async function notesScreen(root, id) {
   return () => {
     dead = true;
     lib.bus.removeEventListener('notes', onNotes);
-    lib.bus.removeEventListener('labels', render);
+    lib.bus.removeEventListener('readers', render);
     pdf?.close();
   };
 }
